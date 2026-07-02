@@ -15,3 +15,6 @@ outputs/
 storage_state.json
 .venv/
 venv/
+
+# SDD scratch (briefs, reports, review diffs)
+.superpowers/
