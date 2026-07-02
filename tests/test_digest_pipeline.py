@@ -49,6 +49,31 @@ def test_digest_picks_new_then_fill_and_marks_only_new(tmp_path, monkeypatch):
     d2.close()
 
 
+def test_digest_no_marca_digested_si_send_falla(tmp_path, monkeypatch):
+    """Si notify.send devuelve False, las nuevas NO deben quedar marcadas como digeridas."""
+    db_path = tmp_path / "f.db"
+    monkeypatch.setattr(config, "DB_PATH", db_path)
+    d = DB(db_path)
+    d.upsert(make_record("MLA-FAIL1", score=9, digested_at=None))
+    d.upsert(make_record("MLA-FAIL2", score=8, digested_at=None))
+    d.close()
+
+    monkeypatch.setattr(config.Settings, "load",
+                        classmethod(lambda cls: config.Settings(None, None, None, "m", None)))
+    monkeypatch.setattr(pipeline.notify, "send", lambda settings, msg, **kw: False)
+
+    pipeline.digest(n=3)
+
+    # Las nuevas NO deben haberse marcado: deben seguir apareciendo en top_undigested
+    d2 = DB(db_path)
+    undigested = d2.top_undigested(5)
+    d2.close()
+    assert len(undigested) == 2, f"esperaba 2 sin digerir, got {len(undigested)}"
+    ids = {r["listing_id"] for r in undigested}
+    assert "MLA-FAIL1" in ids
+    assert "MLA-FAIL2" in ids
+
+
 def test_digest_sin_novedades_cuando_no_hay_nada(tmp_path, monkeypatch):
     db_path = tmp_path / "e.db"
     monkeypatch.setattr(config, "DB_PATH", db_path)

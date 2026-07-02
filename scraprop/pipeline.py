@@ -200,12 +200,13 @@ def digest(n: int = 5, only_passed: bool = True) -> None:
     relleno = db.top_digested_fill(faltan, exclude) if faltan > 0 else []
     rows = nuevas + relleno
     new_ids = [r["listing_id"] for r in nuevas]
-    db.mark_digested(new_ids)
-    db.close()
 
     msg = notify.format_top5(rows, n_new=len(nuevas))
     print(f"[{datetime.now():%H:%M:%S}] 📊 Digest: {len(nuevas)} nuevas + {len(relleno)} relleno")
-    notify.send(settings, msg, buttons=notify.top5_buttons(rows))
+    ok = notify.send(settings, msg, buttons=notify.top5_buttons(rows))
+    if ok:
+        db.mark_digested(new_ids)  # marcar solo si se envió OK (no perder días por fallo de red)
+    db.close()
 
 
 def ingest_html(path: str) -> None:
