@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS properties (
     status        TEXT,
     tracked       INTEGER DEFAULT 0,
     notified      INTEGER DEFAULT 0,
+    digested_at   TEXT,
     first_seen    TEXT,
     raw           TEXT
 );
@@ -42,6 +43,10 @@ class DB:
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(_SCHEMA)
+        try:
+            self.conn.execute("ALTER TABLE properties ADD COLUMN digested_at TEXT")
+        except sqlite3.OperationalError:
+            pass  # ya existe
         self.conn.commit()
 
     # --- lecturas de dedup --- #
@@ -68,7 +73,7 @@ class DB:
             "listing_id", "source", "url", "signature", "title", "neighbourhood",
             "property_type", "price_usd", "surface_m2", "rooms", "outdoor", "score",
             "passed", "breakdown", "summary", "status", "tracked", "notified",
-            "first_seen", "raw",
+            "digested_at", "first_seen", "raw",
         )
         values = [record.get(c) for c in cols]
         placeholders = ",".join("?" for _ in cols)
@@ -114,6 +119,39 @@ class DB:
                 n += 1
         self.conn.commit()
         return n
+
+    _DIGEST_COLS = ("listing_id, url, neighbourhood, price_usd, surface_m2, "
+                    "score, summary, status")
+    _AVAILABLE = "(status IS NULL OR status NOT IN ('finalizada','no disponible'))"
+
+    def top_undigested(self, n: int = 5) -> list[dict]:
+        cur = self.conn.execute(
+            f"SELECT {self._DIGEST_COLS} FROM properties "
+            f"WHERE passed = 1 AND {self._AVAILABLE} AND digested_at IS NULL "
+            f"ORDER BY score DESC, price_usd ASC LIMIT ?", (n,)
+        )
+        return [dict(r) for r in cur.fetchall()]
+
+    def top_digested_fill(self, n: int, exclude_ids: set[str]) -> list[dict]:
+        if n <= 0:
+            return []
+        cur = self.conn.execute(
+            f"SELECT {self._DIGEST_COLS} FROM properties "
+            f"WHERE passed = 1 AND {self._AVAILABLE} AND digested_at IS NOT NULL "
+            f"ORDER BY score DESC, price_usd ASC"
+        )
+        out = [dict(r) for r in cur.fetchall() if r["listing_id"] not in exclude_ids]
+        return out[:n]
+
+    def mark_digested(self, ids: list[str]) -> None:
+        if not ids:
+            return
+        now = datetime.now().isoformat(timespec="seconds")
+        self.conn.executemany(
+            "UPDATE properties SET digested_at = ? WHERE listing_id = ?",
+            [(now, i) for i in ids],
+        )
+        self.conn.commit()
 
     def close(self) -> None:
         self.conn.close()
