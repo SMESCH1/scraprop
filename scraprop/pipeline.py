@@ -186,16 +186,25 @@ def run(dry_run: bool = False, limit: Optional[int] = None,
 
 
 def digest(n: int = 5, only_passed: bool = True) -> None:
-    """Manda por Telegram el top-N de mejores propiedades (para correr 1 vez/día)."""
+    """Manda por Telegram el top-N: mejores NO enviadas todavía, sin repetir entre días.
+
+    Si hay menos de N nuevas, completa con las mejores ya vistas (relleno). Si no hay
+    nada, avisa 'sin novedades'. only_passed queda por compatibilidad de CLI (no cambia
+    el comportamiento: el digest siempre exige passed=1).
+    """
     settings = config.Settings.load()
-    db = DB()
-    rows = db.top(n, only_passed=only_passed)
-    # si no hay ninguna que pase los filtros, mostrar las mejores igual
-    if not rows and only_passed:
-        rows = db.top(n, only_passed=False)
+    db = DB(config.DB_PATH)
+    nuevas = db.top_undigested(n)
+    faltan = n - len(nuevas)
+    exclude = {r["listing_id"] for r in nuevas}
+    relleno = db.top_digested_fill(faltan, exclude) if faltan > 0 else []
+    rows = nuevas + relleno
+    new_ids = [r["listing_id"] for r in nuevas]
+    db.mark_digested(new_ids)
     db.close()
-    msg = notify.format_top5(rows)
-    print(f"[{datetime.now():%H:%M:%S}] 📊 Digest top-{n}: {len(rows)} propiedades")
+
+    msg = notify.format_top5(rows, n_new=len(nuevas))
+    print(f"[{datetime.now():%H:%M:%S}] 📊 Digest: {len(nuevas)} nuevas + {len(relleno)} relleno")
     notify.send(settings, msg, buttons=notify.top5_buttons(rows))
 
 
