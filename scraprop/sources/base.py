@@ -8,10 +8,16 @@ from ..models import Listing
 
 class SourceAdapter(ABC):
     name: str
+    #: dominios (netloc, substring) que maneja este adapter
+    hostnames: tuple[str, ...] = ()
     #: selector que indica que la página de búsqueda renderizó (para fetch.get)
     search_wait_selector: str | None = None
     #: selector que indica que la página de detalle renderizó
     detail_wait_selector: str | None = None
+
+    @abstractmethod
+    def id_from_url(self, url: str):
+        """Extrae el id canónico (con prefijo de fuente) desde una URL, o None."""
 
     @abstractmethod
     def search_urls(self) -> list[str]:

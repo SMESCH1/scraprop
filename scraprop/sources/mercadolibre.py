@@ -33,9 +33,13 @@ def _to_int(text: Optional[str]) -> Optional[int]:
 
 class MercadoLibre(SourceAdapter):
     name = "mercadolibre"
+    hostnames = ("mercadolibre.com.ar", "mercadolibre.com")
     base = "https://listado.mercadolibre.com.ar/inmuebles"
     search_wait_selector = "div.ui-search-result, li.ui-search-layout__item, div.poly-card"
     detail_wait_selector = "h1.ui-pdp-title, .ui-pdp-container"
+
+    def id_from_url(self, url: str):
+        return listing_id_from_url(url)
 
     # ------------------------------------------------------------------ #
     def search_urls(self) -> list[str]:

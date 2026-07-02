@@ -12,7 +12,6 @@ from .dedup import content_signature
 from .fetch import BrowserSession
 from .models import Listing, ScoreResult
 from .scorer import Scorer
-from .sources import SOURCES
 
 _CSV_COLS = [
     "first_seen", "listing_id", "status", "tracked", "passed", "score", "neighbourhood",
@@ -98,23 +97,33 @@ def run(dry_run: bool = False, limit: Optional[int] = None,
     try:
         with BrowserSession() as session:
             # 1) recolectar candidatas (páginas de búsqueda)
-            for source in SOURCES:
-                for url in source.search_urls():
-                    total_searches += 1
-                    print(f"\n[{datetime.now():%H:%M:%S}] 🔎 {url}")
-                    html = session.get(url, wait_selector=source.search_wait_selector)
-                    if not html:
-                        blocked_searches += 1
+            from .sources import adapter_for_url
+            search_urls = config.load_search_urls() or []
+            # (source, url) ruteadas por dominio; URL desconocida se saltea
+            routed: list[tuple] = []
+            for u in search_urls:
+                src = adapter_for_url(u)
+                if src is None:
+                    print(f"  ⚠️  URL sin adapter (se saltea): {u}")
+                    continue
+                routed.append((src, u))
+
+            for source, url in routed:
+                total_searches += 1
+                print(f"\n[{datetime.now():%H:%M:%S}] 🔎 {url}")
+                html = session.get(url, wait_selector=source.search_wait_selector)
+                if not html:
+                    blocked_searches += 1
+                    continue
+                listings = source.parse_search(html, url)
+                print(f"  → {len(listings)} cards")
+                for listing in listings:
+                    if listing.listing_id in seen_ids or db.has_id(listing.listing_id):
                         continue
-                    listings = source.parse_search(html, url)
-                    print(f"  → {len(listings)} cards")
-                    for listing in listings:
-                        if listing.listing_id in seen_ids or db.has_id(listing.listing_id):
-                            continue
-                        if _cheap_prefilter(listing):
-                            continue
-                        seen_ids.add(listing.listing_id)
-                        candidates.append((source, listing))
+                    if _cheap_prefilter(listing):
+                        continue
+                    seen_ids.add(listing.listing_id)
+                    candidates.append((source, listing))
 
             print(f"\n[{datetime.now():%H:%M:%S}] 🆕 {len(candidates)} candidatas nuevas")
             if limit:
