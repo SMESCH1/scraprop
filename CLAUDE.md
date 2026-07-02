@@ -27,6 +27,16 @@ Zonaprop), puntúa con LLM según reglas de compra y avisa por Telegram.
 ## Gotchas
 - **Anti-bot:** ML y sobre todo Zonaprop bloquean. Se usa patchright + sesión.
   Si todas las búsquedas se bloquean, el pipeline avisa por Telegram (re-login).
+  Cada fuente declara `content_markers`; `fetch._looks_blocked` valida contra
+  los de esa fuente (no marca "bloqueado" un portal por no tener markup de ML).
+  - **Argenprop:** anda anónimo/headless sin problema.
+  - **Zonaprop:** Cloudflare suele bloquear el browser **headless/anónimo**
+    (sirve una interstitial de ~27KB sin listings). Para que ande, corré
+    headful (`SCRAPROP_HEADFUL=1`) o apuntá a tu perfil de Chrome real
+    (`SCRAPROP_CHROME_PROFILE`, ver README). Si Zonaprop queda bloqueado, ML y
+    Argenprop siguen andando: el aviso de fallo solo salta si se bloquean TODAS.
+- **Windows/consola:** los `print` con emoji pueden romper con cp1252. En cron
+  redirigí a log y/o seteá `PYTHONIOENCODING=utf-8`.
 - **Digest:** usa `digested_at` para no repetir; completa a 5 con relleno del
   inventario; "sin novedades" solo si no hay nada.
 - **Dedup cross-portal:** `content_signature(barrio,precio,m²,amb)` agrupa la
