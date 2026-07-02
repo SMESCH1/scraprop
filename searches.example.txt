@@ -13,3 +13,9 @@ https://listado.mercadolibre.com.ar/inmuebles/casas/venta/bsas-gba-norte/vicente
 
 # Tip: para una búsqueda con polígono, dibujá la zona en ML (vista mapa) y pegá acá la URL
 # resultante (contiene "polygon_location=...").
+
+# --- Otros portales (ruteo automático por dominio) ---
+# Argenprop (venta):
+# https://www.argenprop.com/departamento-venta-barrio-belgrano
+# Zonaprop (venta):
+# https://www.zonaprop.com.ar/departamentos-venta-belgrano.html
