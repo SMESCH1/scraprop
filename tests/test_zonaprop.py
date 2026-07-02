@@ -36,3 +36,7 @@ def test_parse_detail_enriches():
     listing = zp.parse_detail(html, listing)
     assert listing.description
     assert listing.rooms == 4
+    assert listing.price == 215000.0
+    assert listing.currency == "USD"
+    assert listing.surface_m2 == 86
+    assert listing.title
