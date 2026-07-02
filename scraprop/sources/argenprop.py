@@ -11,8 +11,9 @@ from ..models import Listing
 from .base import SourceAdapter
 
 _ID_RE = re.compile(r"--(\d+)\b")
-_M2_RE = re.compile(r"(\d+)\s*m")
+_M2_RE = re.compile(r"(\d+)\s*m[²2]")
 _AMB_RE = re.compile(r"(\d+)\s*(?:amb|dorm)")
+_AMB_DETAIL_RE = re.compile(r"ambientes?\s*:?\s*(\d+)|(\d+)\s*ambiente", re.IGNORECASE)
 _NUM_RE = re.compile(r"[\d.]+")
 
 
@@ -152,10 +153,6 @@ class Argenprop(SourceAdapter):
             m2 = _M2_RE.search(features_low)
             if m2:
                 listing.surface_m2 = int(m2.group(1))
-        if not listing.rooms:
-            amb = _AMB_RE.search(features_low)
-            if amb:
-                listing.rooms = int(amb.group(1))
 
         # Open Graph
         def _og(prop):
@@ -169,17 +166,26 @@ class Argenprop(SourceAdapter):
         if og_image:
             listing.image = og_image
 
-        # Try surface/rooms from og:title if still missing
+        # Try surface from og:title if still missing
         if og_title:
             og_low = og_title.lower()
             if not listing.surface_m2:
                 m2 = _M2_RE.search(og_low)
                 if m2:
                     listing.surface_m2 = int(m2.group(1))
-            if not listing.rooms:
-                amb = _AMB_RE.search(og_low)
-                if amb:
-                    listing.rooms = int(amb.group(1))
+
+        # rooms: prefer AMBIENTES from detail (authoritative) — override card value
+        # search blob: property-features text + og:title covers both label forms
+        amb_blob = features_txt + " " + (og_title or "")
+        amb_m = _AMB_DETAIL_RE.search(amb_blob)
+        if amb_m:
+            n = amb_m.group(1) or amb_m.group(2)
+            listing.rooms = int(n)
+        elif not listing.rooms:
+            # fallback: dormitorios from features when no ambientes found and rooms unset
+            dorm = _AMB_RE.search(features_low)
+            if dorm:
+                listing.rooms = int(dorm.group(1))
 
         # description body
         desc_el = soup.select_one(".section-description--content")

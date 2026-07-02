@@ -26,6 +26,10 @@ def test_parse_search_extracts_cards():
     assert all(l.listing_id.startswith("AP-") for l in listings)
     # at least one card has a price
     assert any(l.price is not None for l in listings)
+    # at least one card has a surface_m2 parsed (m² regex correctly captures digits before m²)
+    assert any(l.surface_m2 is not None for l in listings)
+    # first card (AP-19858716) has surface 142 m²
+    assert any(l.surface_m2 == 142 for l in listings)
 
 
 def test_parse_detail_enriches():
@@ -38,3 +42,17 @@ def test_parse_detail_enriches():
     )
     listing = ap.parse_detail(html, listing)
     assert listing.description  # assembled text blob for the LLM
+
+
+def test_parse_detail_overrides_rooms_with_ambientes():
+    """parse_detail must set rooms=ambientes (4) even when card already set rooms=3 (dorm)."""
+    ap = Argenprop()
+    html = (FIX / "argenprop_detail.html").read_text(encoding="utf-8")
+    listing = Listing(
+        source="argenprop",
+        listing_id="AP-1",
+        url="https://www.argenprop.com/x--1",
+    )
+    listing.rooms = 3  # simulate search-card value (dormitorios)
+    ap.parse_detail(html, listing)
+    assert listing.rooms == 4  # detail's ambientes must override card's dormitorios
