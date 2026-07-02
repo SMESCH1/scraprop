@@ -14,6 +14,9 @@ class SourceAdapter(ABC):
     search_wait_selector: str | None = None
     #: selector que indica que la página de detalle renderizó
     detail_wait_selector: str | None = None
+    #: strings que deben aparecer en el HTML para considerar la página no bloqueada.
+    #: Si vacío, fetch.py usa los marcadores de MercadoLibre por defecto.
+    content_markers: tuple[str, ...] = ()
 
     @abstractmethod
     def id_from_url(self, url: str):

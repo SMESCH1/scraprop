@@ -37,6 +37,8 @@ class MercadoLibre(SourceAdapter):
     base = "https://listado.mercadolibre.com.ar/inmuebles"
     search_wait_selector = "div.ui-search-result, li.ui-search-layout__item, div.poly-card"
     detail_wait_selector = "h1.ui-pdp-title, .ui-pdp-container"
+    content_markers = ("ui-search-layout", "ui-search-result", "poly-card",
+                       "ui-pdp", "ui-search-rescue--zrp")
 
     def id_from_url(self, url: str):
         return listing_id_from_url(url)

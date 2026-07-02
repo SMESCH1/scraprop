@@ -111,7 +111,8 @@ def run(dry_run: bool = False, limit: Optional[int] = None,
             for source, url in routed:
                 total_searches += 1
                 print(f"\n[{datetime.now():%H:%M:%S}] 🔎 {url}")
-                html = session.get(url, wait_selector=source.search_wait_selector)
+                html = session.get(url, wait_selector=source.search_wait_selector,
+                                   content_markers=source.content_markers or None)
                 if not html:
                     blocked_searches += 1
                     continue
@@ -134,7 +135,8 @@ def run(dry_run: bool = False, limit: Optional[int] = None,
             for i, (source, listing) in enumerate(candidates, 1):
                 print(f"\n[{i}/{len(candidates)}] {listing.url}")
                 detail_html = session.get(listing.url, wait_selector=source.detail_wait_selector,
-                                           scroll=True)
+                                          scroll=True,
+                                          content_markers=source.content_markers or None)
                 if detail_html:
                     listing = source.parse_detail(detail_html, listing)
 

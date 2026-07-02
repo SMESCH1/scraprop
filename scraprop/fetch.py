@@ -65,7 +65,7 @@ _CONTENT_MARKERS = ("ui-search-layout", "ui-search-result", "poly-card",
                     "ui-pdp", "ui-search-rescue--zrp")
 
 
-def _looks_blocked(html: str) -> bool:
+def _looks_blocked(html: str, content_markers=None) -> bool:
     if not html:
         return True
     low = html.lower()
@@ -73,8 +73,10 @@ def _looks_blocked(html: str) -> bool:
         return True
     if any(m in low for m in _LOGIN_WALL):
         return True
-    # Una página real siempre trae alguno de estos contenedores; si no, está bloqueada.
-    return not any(m in html for m in _CONTENT_MARKERS)
+    # Una página real siempre trae alguno de los marcadores de contenido esperados.
+    # Si se pasan marcadores propios de la fuente se usan esos; si no, los de ML por defecto.
+    markers = content_markers if content_markers is not None else _CONTENT_MARKERS
+    return not any(m in html for m in markers)
 
 
 class BrowserSession:
@@ -154,7 +156,7 @@ class BrowserSession:
             self._page = self._context.new_page()
 
     def get(self, url: str, wait_selector: Optional[str] = None, retries: int = 3,
-            scroll: bool = False) -> str:
+            scroll: bool = False, content_markers: Optional[tuple] = None) -> str:
         """Carga una URL y devuelve el HTML ya renderizado (sorteando el challenge).
 
         scroll=True hace scroll para disparar el lazy-load (ML carga la descripción al
@@ -179,13 +181,13 @@ class BrowserSession:
                     except Exception:
                         pass
                 html = self._page.content()
-                if not _looks_blocked(html):
+                if not _looks_blocked(html, content_markers):
                     return html
                 # Challenge detectado: esperar a que el JS lo resuelva y reintentar
                 print(f"  ⏳ Challenge detectado en {url[:60]}… esperando (intento {attempt})")
                 self._page.wait_for_timeout(4000 * attempt)
                 html = self._page.content()
-                if not _looks_blocked(html):
+                if not _looks_blocked(html, content_markers):
                     return html
             except Exception as e:
                 print(f"  ⚠️  Error cargando {url[:60]}… ({attempt}/{retries}): {e}")
