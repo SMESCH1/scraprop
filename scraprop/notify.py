@@ -72,15 +72,19 @@ def alert_buttons(listing: Listing) -> list:
     return [[("🔗 Ver publicación", listing.url)]]
 
 
-def format_top5(rows: list[dict]) -> str:
-    """Tabla monoespaciada (Telegram <pre>) + links numerados, para el digest diario."""
-    title = "🏆 <b>TOP 5 — mejores puntuadas</b>\n"
-    if not rows:
-        return title + "\n(sin propiedades que cumplan los filtros todavía)"
+def format_top5(rows: list[dict], n_new: int = 0) -> str:
+    """Tabla monoespaciada + marca 🆕 en las primeras n_new (nuevas del día).
 
-    header = "⭐/10 Barrio       USD   m²  Resumen"
+    Las filas después de n_new son 'relleno' (mejores ya vistas). rows=[] → sin novedades.
+    """
+    title = "🏆 <b>TOP 5 — mejores propiedades</b>\n"
+    if not rows:
+        return title + "\n(Sin novedades por ahora)"
+
+    header = "   ⭐/10 Barrio       USD   m²  Resumen"
     table = [header, "─" * len(header)]
-    for row in rows:
+    for i, row in enumerate(rows):
+        new = "🆕" if i < n_new else "  "
         st = row.get("status")
         mark = "⏸" if st == "pausada" else " "
         score = f"{row.get('score') or 0:g}".ljust(4)
@@ -89,9 +93,9 @@ def format_top5(rows: list[dict]) -> str:
         price_s = (f"{price/1000:.0f}k" if price else "?").ljust(4)
         surf = str(row.get("surface_m2") or "?").ljust(3)
         summ = row.get("summary") or ""
-        table.append(f"{mark}{score}{nb} {price_s} {surf} {summ}")
+        table.append(f"{new}{mark}{score}{nb} {price_s} {surf} {summ}")
     pre = "<pre>" + "\n".join(table) + "</pre>"
-    return f"{title}\n\n{pre}"  # los links van en los botones inline (top5_buttons)
+    return f"{title}\n\n{pre}"
 
 
 def top5_buttons(rows: list[dict]) -> list:
